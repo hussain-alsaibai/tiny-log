@@ -47,7 +47,7 @@ from typing import (
 )
 
 
-__version__ = "0.8.2"
+__version__ = "0.8.3"
 
 
 class RedactionUnavailable(RuntimeError):
@@ -399,6 +399,10 @@ def bytes_human(n: int | float, *, precision: int | None = 1) -> str:
     """
     if n != n:  # NaN guard
         return "NaN B"
+    if n == _INF or n == -_INF:  # infinity guard
+        # int(inf) raises OverflowError; a log-field formatter must never
+        # raise inside a logging call. Render it readably instead.
+        return "inf B" if n > 0 else "-inf B"
     sign = "-" if n < 0 else ""
     n = abs(n)
     units = ("B", "KB", "MB", "GB", "TB", "PB")
@@ -411,11 +415,36 @@ def bytes_human(n: int | float, *, precision: int | None = 1) -> str:
         idx += 1
     # Drop decimals when the value is integral at the requested precision.
     eff_precision = max(0, precision if precision is not None else 1)
-    if eff_precision == 0 or value == int(value):
-        rendered = f"{int(value)}"
-    else:
-        rendered = f"{value:.{eff_precision}f}"
+    rendered = _render_magnitude(value, eff_precision)
+    # The unit was chosen *before* rounding, so a value one step below a
+    # boundary can round up to 1024 in a lower unit ("1024.0 B"). Promote it
+    # rather than emit a number that contradicts its own suffix. Compare the
+    # ROUNDED value, not the string: at precision 1 the rounding yields
+    # "1024.0", which is neither integral nor equal to "1024".
+    if float(rendered) >= 1024 and idx < len(units) - 1:
+        idx += 1
+        rendered = _render_magnitude(value / 1024.0, eff_precision)
     return f"{sign}{rendered} {units[idx]}"
+
+
+_INF = float("inf")
+
+
+def _render_magnitude(value: float, precision: int) -> str:
+    """Render a positive magnitude at ``precision`` decimals, dropping a
+    trailing ``.0``. ``precision=0`` ROUNDS (it is a precision request, not a
+    truncation request); the old code took ``int(value)`` and discarded the
+    remainder."""
+    if precision == 0:
+        return f"{value:.0f}"
+    if value == int(value):
+        return f"{int(value)}"
+    rendered = f"{value:.{precision}f}"
+    # A value that rounds to a whole number at this precision should read
+    # "1" and not "1.0" -- e.g. 1023.9999 promoted by /1024 is 0.99999...
+    if rendered.endswith("." + "0" * precision):
+        return rendered[: -(precision + 1)]
+    return rendered
 
 
 # ---------- Formatters ----------
@@ -887,14 +916,27 @@ class SamplingHandler(logging.Handler):
             self._rates[lvl] = 1.0
         if rates:
             for k, v in rates.items():
-                key = str(k).upper()
-                if key not in self._rates:
-                    # Allow custom level names too — just register them.
-                    self._rates[key] = 1.0
-                # Clamp to [0, 1]
-                self._rates[key] = max(0.0, min(1.0, float(v)))
+                self._set_rate(k, v)
         self._rng = random.Random(seed)
         self._target = target
+
+    def _set_rate(self, level: Any, rate: float) -> None:
+        """Normalise a level specifier to its *name* and store the rate.
+
+        An integer level (``logging.DEBUG`` == 10) used to be stored under the
+        string ``"10"`` while ``should_sample`` looked it up by name
+        (``"DEBUG"``), so an integer key was accepted, stored, and never
+        matched -- the rate silently read back as the 1.0 default.
+        """
+        key = logging.getLevelName(level) if isinstance(level, int) else str(level).upper()
+        if not isinstance(key, str) or key.startswith("Level "):
+            # Unregistered integer: keep it addressable by its own name form.
+            key = str(level).upper()
+        if key not in self._rates:
+            # Allow custom level names too — just register them.
+            self._rates[key] = 1.0
+        # Clamp to [0, 1]
+        self._rates[key] = max(0.0, min(1.0, float(rate)))
 
     def should_sample(self, level: int) -> bool:  # pragma: no cover - trivial
         """Return True if a record at ``level`` should be emitted."""
@@ -922,8 +964,7 @@ class SamplingHandler(logging.Handler):
 
     def set_rate(self, level: str, rate: float) -> None:
         """Adjust the sample rate for a level at runtime."""
-        key = str(level).upper()
-        self._rates[key] = max(0.0, min(1.0, float(rate)))
+        self._set_rate(level, rate)
 
 
 # ---------- Async logging ----------

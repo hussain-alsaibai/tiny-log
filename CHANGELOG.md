@@ -3,6 +3,42 @@
 All notable changes to tiny-log are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.8.3] - 2026-11-24
+
+### Fixed — `bytes_human` chose the unit before it rounded
+
+Rounding was applied *after* the unit was picked, so a value one step below a
+boundary printed a number that contradicted its own suffix:
+
+| input | 0.8.2 | 0.8.3 |
+|---|---|---|
+| `bytes_human(1023.9999)` | `1024.0 B` | **`1 KB`** |
+| `bytes_human(1048575.99)` | `1024.0 KB` | **`1 MB`** |
+| `bytes_human(1023.6, precision=0)` | `1023 B` | **`1024 B`** → `1 KB` |
+| `bytes_human(float("inf"))` | `OverflowError` | **`inf B`** |
+
+`"1024.0 B"` is a 1024x error for any caller that strips the suffix and parses
+the number — the exact kind of telemetry string a dashboard charts without
+looking at the unit. A value that rounds up to 1024 now promotes to the next
+unit instead. `precision=0` now **rounds** (`f"{v:.0f}"`) instead of truncating
+via `int(v)`: an explicit precision of zero is still a rounding request.
+
+### Fixed — `bytes_human` raised `OverflowError` on infinity
+
+The function advertised a NaN guard; infinity is the other non-finite float and
+reached `int(value)` unguarded. A field formatter must never raise inside a
+logging call, so `inf`/`-inf` now render as `"inf B"` / `"-inf B"`.
+
+### Fixed — `SamplingHandler` silently ignored an integer level key
+
+`SamplingHandler(rates={logging.DEBUG: 0.0})` stored the key `"10"` and looked
+it up as `"DEBUG"`, so the rate read back as the default `1.0` and **every**
+DEBUG record was kept. An integer level — the form the stdlib itself uses — is
+now normalised to its level name in both the constructor and `set_rate()`.
+
+`tests/test_v083_bytes_and_sample_keys.py` adds 13 cases; 8 are red against
+0.8.2. Full suite: 140 passed, 16 skipped.
+
 ## [0.8.2] - 2026-11-21
 
 ### Fixed (perf) — `MemoryHandler` evicted in O(capacity) per record
