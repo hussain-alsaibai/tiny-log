@@ -3,6 +3,28 @@
 All notable changes to tiny-log are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.8.4] - 2026-11-29
+
+### Docs
+
+- **`llms.txt` claimed "Current version: 0.5.0" and the README badge said
+  0.6.0, while the code was 0.8.3.** Four releases of history were missing
+  from the file whose entire purpose is telling an agent what the library is
+  now — so an agent reading it would write `configure(redact=True)` believing
+  it degrades quietly, which 0.7.0 made a hard failure by design.
+
+  The file now names 0.8.3 and carries the documented history from 0.6.0
+  through 0.8.3: W3C trace context, the fail-closed redaction change,
+  `TextFormatter` rendering all extras, and the three 0.8.x fixes.
+
+- `test_version_consistency.py` gains `TestDocumentedVersions`: the README
+  badge, the `llms.txt` version line, and the presence of a history entry for
+  the current minor line. Both new assertions fail against the stale values.
+
+  The gap is structural: the existing test compared `pyproject.toml` to
+  `__version__`, both of which are consumed by the build, and neither of which
+  is what a reader looks at.
+
 ## [0.8.3] - 2026-11-24
 
 ### Fixed — `bytes_human` chose the unit before it rounded
