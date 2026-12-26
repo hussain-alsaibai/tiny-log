@@ -15,13 +15,20 @@ Public API:
 - get_logger(name=None)
 - LogContext(**values) - context manager for correlation IDs
 - current_context() / snapshot()
+- TraceContext - binds trace_id / span_id / flags / tracestate
+- parse_traceparent(value) / inject_traceparent(...) - W3C traceparent helpers
+- new_request_id(length=16) / new_trace_id() / new_span_id() / new_w3c_trace_id()
 - TinyLogAsync - async info/error/warning/debug wrappers
 - log_call / log_call_async - timing decorators
 - color(name) / json_field(data) / bytes_human(n) - field formatters
 - ColoredString - ANSI-coloured log field (preserved in JSON output)
+- JsonFormatter / TextFormatter - output formatters
+- TinyLogger / BoundLogger - logger and bound-logger types
 - SamplingHandler - downsample noisy paths
 - file_handler(filename, max_bytes, backup_count) - RotatingFileHandler wrapper
-- new_request_id(length=16) / new_trace_id() - ID generators
+- attach(...) / attach_async(...) - attach handlers to the root logger
+- structured(data, *, level="INFO", logger=None) - log a dict as a JSON line
+- MemoryHandler / RateLimitHandler / MultiHandler - in-memory, rate-limited, fan-out handlers
 
 v0.5.0 redaction bridge (tiny_log_v050.py sidecar):
 - get_redactor() - returns the active SecretMask
