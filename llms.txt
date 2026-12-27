@@ -39,8 +39,8 @@ v0.5.0 redaction bridge (tiny_log_v050.py sidecar):
 
 Install (this project is **unpublished** on PyPI -- the name `tiny-log` is not
 on the index, so none of the `pip install tiny-log` forms below exist):
-- pip install git+https://github.com/hussain-alsaibai/tiny-log.git            # core, zero deps
-- pip install "tiny-log[redact] @ git+https://github.com/hussain-alsaibai/tiny-log.git"  # adds tiny-secret-mask
+- pip install https://github.com/hussain-alsaibai/tiny-log/releases/download/v0.8.4/tiny_log-0.8.4-py3-none-any.whl            # core, zero deps
+- pip install "tiny-log[redact] @ git+https://github.com/hussain-alsaibai/tiny-log.git"  # adds tiny-secret-mask (also unpublished; pinned to git)
 - Or copy tiny_log.py + tiny_log_v050.py - single file(s), zero required deps
 
 History an agent should know before writing code against this (the

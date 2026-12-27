@@ -54,7 +54,9 @@ Install the optional bridge:
 
 ```bash
 # From GitHub (recommended -- not yet on PyPI)
-pip install git+https://github.com/hussain-alsaibai/tiny-log.git
+pip install https://github.com/hussain-alsaibai/tiny-log/releases/download/v0.8.4/tiny_log-0.8.4-py3-none-any.whl
+# or, from source (needs git + a build step):
+# pip install git+https://github.com/hussain-alsaibai/tiny-log.git
 ```
 
 The redaction bridge is optional and lives in a separate package:

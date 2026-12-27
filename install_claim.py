@@ -48,6 +48,31 @@ BARE_INSTALL = re.compile(
 
 NETWORK = os.environ.get("NETWORK_TESTS") == "1"
 
+# A release-asset install line: pip install <url to a wheel on our own repo>.
+#
+# This form arrived with the projects' first GitHub release. Before that the
+# only install line anywhere was the git+https form, and the guard below
+# treated a bare 'pip install <name>' as a claim about PyPI - which is what
+# it is, and what a URL is NOT. A URL names an artifact we published
+# ourselves; it resolves whether or not the name exists on PyPI, and it does
+# not collide with a same-named package somebody else owns.
+#
+# The bare-name regex matched the 'https' in the URL and then complained
+# that 'https' is not a project name - a true statement about a false
+# premise. So the regex now stops at a URL.
+RELEASE_ASSET_INSTALL = re.compile(
+    r"pip install\s+https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"
+    r"/releases/download/[^\s\x60]+\.(?:whl|tar\.gz)"
+)
+
+# The same guard one level up: a URL on an account that is not ours is the
+# same defect as a bare name pointing at somebody else's project.
+FOREIGN_ACCOUNT_INSTALL = re.compile(
+    r"pip install\s+https://github\.com/(?P<owner>[A-Za-z0-9_.-]+)/"
+    r"[A-Za-z0-9_.-]+/releases/download/[^\s\x60]+\.(?:whl|tar\.gz)"
+)
+
+
 
 def assert_install_lines_are_honest(root: Path, project_name: str) -> None:
     """Assert every plain `pip install X` for this project names a real package.
@@ -67,7 +92,10 @@ def assert_install_lines_are_honest(root: Path, project_name: str) -> None:
     lines = text.splitlines()
     offenders = []
     for lineno, line in enumerate(lines, 1):
-        for name in BARE_INSTALL.findall(line):
+        # A release-asset URL is not a PyPI name claim. Mask it out before
+        # the bare-name scan so 'https' is not read as a package name.
+        masked = RELEASE_ASSET_INSTALL.sub(" ", line)
+        for name in BARE_INSTALL.findall(masked):
             # `pip install tiny-log[redact]` -> "tiny-log" (extras already stripped)
             if name not in declared:
                 offenders.append((lineno, name, line.strip(), "not a project name"))
@@ -87,6 +115,24 @@ def assert_install_lines_are_honest(root: Path, project_name: str) -> None:
         "(a pypi.org/project/ URL for the stranger, an 'unpublished' marker, "
         "or a 'do not run pip install <name>' warning) within a few lines."
     )
+
+    # A release-asset URL must be on our own account. A URL on someone
+    # else's repo is the same defect as a bare name on someone else's
+    # project: it installs a stranger's code under our name.
+    ours = "hussain-alsaibai"
+    foreign = [
+        (lineno, m.group("owner"), line.strip())
+        for lineno, line in enumerate(lines, 1)
+        for m in FOREIGN_ACCOUNT_INSTALL.finditer(line)
+        if m.group("owner") != ours
+    ]
+    assert not foreign, (
+        "llms.txt points at a release asset on another account:"
+        + chr(10).join(f"  line {n}: owner={owner}  <- {line}"
+                    for n, owner, line in foreign)
+        + f"\n\nOnly {ours} may be linked as the install source."
+    )
+
 
 
 NEGATION = re.compile(

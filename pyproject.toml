@@ -25,7 +25,11 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-redact = ["tiny-secret-mask"]
+# tiny-secret-mask is not on PyPI either, so the extra names a direct
+# reference. A bare "tiny-secret-mask" here resolves to nothing: the
+# resolver fails with "tiny-secret-mask was not found in the package
+# registry", and `pip install tiny-log[redact]` therefore never worked.
+redact = ["tiny-secret-mask @ git+https://github.com/hussain-alsaibai/tiny-secret-mask.git"]
 
 [project.urls]
 Homepage = "https://github.com/hussain-alsaibai/tiny-log"

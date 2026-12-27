@@ -18,6 +18,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 - README test table said 98 tests and 20 in the trace file; the suite is 106
   and that file holds 28.
+- The `redact` extra could never install. `pyproject.toml` declared
+  `redact = ["tiny-secret-mask"]`, but that name is not on PyPI, so the
+  resolver failed with "tiny-secret-mask was not found in the package
+  registry". The extra now names a direct reference to the sibling repo,
+  and the 0.5.0 changelog entry that described the broken form is
+  corrected to match. Core still has zero required dependencies; only the
+  optional extra gains a dependency, and it is one we own.
 
 ## [0.8.4] - 2026-11-29
 
@@ -257,8 +264,9 @@ file. The online half (resolving the name on the index) is opt-in via
 - `configure()` now accepts `redact: bool = False` and
   `redact_keys: list | None = None` keyword arguments. Both default
   to off, so existing callers see no behaviour change.
-- Added optional `redact` extra (`pip install tiny-log[redact]`) that
-  pulls in `tiny-secret-mask`.
+- Added optional `redact` extra that pulls in `tiny-secret-mask`. Neither
+  name is on PyPI, so the extra is pinned to a direct reference:
+  `pip install "tiny-log[redact] @ git+https://github.com/hussain-alsaibai/tiny-log.git"`.
 
 ### Notes
 - `tiny_log` core stays at **zero dependencies**. The redaction
